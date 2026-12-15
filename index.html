@@ -1,58 +1,58 @@
-```react
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  Play, 
-  Clock, 
-  CheckCircle2, 
-  Award, 
-  Download, 
-  Printer, 
-  Search, 
-  History, 
-  Volume2, 
-  VolumeX, 
-  Sparkles, 
-  ArrowLeft, 
-  ShieldCheck, 
-  Check, 
-  X, 
-  UserCheck, 
-  RotateCcw,
-  FileSpreadsheet,
-  Settings,
-  Copy
-} from 'lucide-react';
+```html
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuiz Pedagogi: Betul atau Salah • Prasekolah</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- React & ReactDOM (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel Standalone untuk JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-// ============================================================================
-// KONFIGURASI GOOGLE SHEETS (GOOGLE APPS SCRIPT WEB APP URL)
-// Boleh ditetapkan dalam .env (VITE_GOOGLE_SHEETS_URL) atau terus dalam UI Tetapan
-// ============================================================================
-function getEnvVar(key: string): string {
-  try {
-    const metaEnv = (import.meta as Record<string, any>)?.env;
-    if (metaEnv && typeof metaEnv[key] === 'string') {
-      return metaEnv[key];
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
     }
-  } catch {
-    // Abaikan jika import.meta tidak disokong
-  }
-  try {
-    if (typeof process !== 'undefined' && process.env && typeof process.env[key] === 'string') {
-      return process.env[key] as string;
+    @media print {
+      .print\:hidden {
+        display: none !important;
+      }
+      .print\:bg-white {
+        background: #ffffff !important;
+      }
+      .print\:text-black {
+        color: #000000 !important;
+      }
     }
-  } catch {
-    // Abaikan jika process.env tidak disokong
-  }
-  return '';
-}
+  </style>
+</head>
+<body class="bg-[#190B36] text-white antialiased">
+  <div id="root"></div>
 
-const DEFAULT_SHEETS_WEBHOOK_URL =
-  getEnvVar('VITE_GOOGLE_SHEETS_URL') || getEnvVar('REACT_APP_GOOGLE_SHEETS_URL') || '';
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
 
-const LOCAL_HISTORY_KEY = 'kuiz_pedagogi_sheets_history_v1';
-const LOCAL_URL_KEY = 'kuiz_pedagogi_sheets_webhook_url_v1';
+    // ============================================================================
+    // TETAPAN GOOGLE SHEETS (Boleh masukkan URL terus di sini atau melalui butang Tetapan)
+    // ============================================================================
+    const DEFAULT_SHEETS_WEBHOOK_URL = ""; 
 
-const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+    const LOCAL_HISTORY_KEY = 'kuiz_pedagogi_sheets_history_v1';
+    const LOCAL_URL_KEY = 'kuiz_pedagogi_sheets_webhook_url_v1';
+
+    const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var data = JSON.parse(e.postData.contents);
   
@@ -79,826 +79,677 @@ const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }`;
 
-// ============================================================================
-// SENARAI SOALAN TETAP (10 SOALAN ASAL TANPA PERUBAHAN)
-// ============================================================================
-interface Question {
-  id: number;
-  text: string;
-  answer: boolean;
-}
+    // ============================================================================
+    // SENARAI SOALAN TETAP (10 SOALAN ASAL TANPA PERUBAHAN)
+    // ============================================================================
+    const FIXED_QUESTIONS = [
+      { id: 1, text: "Pujian yang sesuai boleh meningkatkan keyakinan murid.", answer: true },
+      { id: 2, text: "Semua murid mempunyai tahap dan cara belajar yang sama.", answer: false },
+      { id: 3, text: "Aktiviti bermain boleh digunakan sebagai kaedah pembelajaran kanak-kanak.", answer: true },
+      { id: 4, text: "Guru tidak perlu menyediakan objektif sebelum menjalankan aktiviti pembelajaran.", answer: false },
+      { id: 5, text: "Soalan terbuka boleh menggalakkan murid berfikir dan memberikan pendapat.", answer: true },
+      { id: 6, text: "Penilaian murid hanya boleh dilakukan melalui peperiksaan bertulis.", answer: false },
+      { id: 7, text: "Susun atur ruang kelas boleh mempengaruhi keselesaan dan pembelajaran murid.", answer: true },
+      { id: 8, text: "Apabila murid melakukan kesilapan, guru tidak perlu memberi peluang untuk mencuba semula.", answer: false },
+      { id: 9, text: "Arahan yang terlalu panjang dan tidak jelas boleh menyebabkan murid keliru.", answer: true },
+      { id: 10, text: "Guru perlu memastikan semua murid mendapat peluang untuk terlibat dalam aktiviti.", answer: true }
+    ];
 
-const FIXED_QUESTIONS: Question[] = [
-  { id: 1, text: "Pujian yang sesuai boleh meningkatkan keyakinan murid.", answer: true },
-  { id: 2, text: "Semua murid mempunyai tahap dan cara belajar yang sama.", answer: false },
-  { id: 3, text: "Aktiviti bermain boleh digunakan sebagai kaedah pembelajaran kanak-kanak.", answer: true },
-  { id: 4, text: "Guru tidak perlu menyediakan objektif sebelum menjalankan aktiviti pembelajaran.", answer: false },
-  { id: 5, text: "Soalan terbuka boleh menggalakkan murid berfikir dan memberikan pendapat.", answer: true },
-  { id: 6, text: "Penilaian murid hanya boleh dilakukan melalui peperiksaan bertulis.", answer: false },
-  { id: 7, text: "Susun atur ruang kelas boleh mempengaruhi keselesaan dan pembelajaran murid.", answer: true },
-  { id: 8, text: "Apabila murid melakukan kesilapan, guru tidak perlu memberi peluang untuk mencuba semula.", answer: false },
-  { id: 9, text: "Arahan yang terlalu panjang dan tidak jelas boleh menyebabkan murid keliru.", answer: true },
-  { id: 10, text: "Guru perlu memastikan semua murid mendapat peluang untuk terlibat dalam aktiviti.", answer: true }
-];
+    const AVATARS = [
+      { id: 'owl', emoji: '🦉', label: 'Burung Hantu Bijak' },
+      { id: 'bee', emoji: '🐝', label: 'Lebah Rajin' },
+      { id: 'lion', emoji: '🦁', label: 'Singa Berani' },
+      { id: 'panda', emoji: '🐼', label: 'Panda Ceria' },
+      { id: 'fox', emoji: '🦊', label: 'Musang Pintar' },
+      { id: 'rabbit', emoji: '🐰', label: 'Arnab Pantas' },
+      { id: 'bear', emoji: '🐻', label: 'Beruang Mesra' },
+      { id: 'cat', emoji: '🐱', label: 'Kucing Comel' },
+      { id: 'frog', emoji: '🐸', label: 'Katak Lincah' },
+      { id: 'penguin', emoji: '🐧', label: 'Penguin Tenang' },
+      { id: 'butterfly', emoji: '🦋', label: 'Rama-rama Kreatif' },
+      { id: 'sun', emoji: '🌻', label: 'Bunga Matahari' }
+    ];
 
-const AVATARS = [
-  { id: 'owl', emoji: '🦉', label: 'Burung Hantu Bijak' },
-  { id: 'bee', emoji: '🐝', label: 'Lebah Rajin' },
-  { id: 'lion', emoji: '🦁', label: 'Singa Berani' },
-  { id: 'panda', emoji: '🐼', label: 'Panda Ceria' },
-  { id: 'fox', emoji: '🦊', label: 'Musang Pintar' },
-  { id: 'rabbit', emoji: '🐰', label: 'Arnab Pantas' },
-  { id: 'bear', emoji: '🐻', label: 'Beruang Mesra' },
-  { id: 'cat', emoji: '🐱', label: 'Kucing Comel' },
-  { id: 'frog', emoji: '🐸', label: 'Katak Lincah' },
-  { id: 'penguin', emoji: '🐧', label: 'Penguin Tenang' },
-  { id: 'butterfly', emoji: '🦋', label: 'Rama-rama Kreatif' },
-  { id: 'sun', emoji: '🌻', label: 'Bunga Matahari' }
-];
-
-// ============================================================================
-// ENJIN BUNYI WEB AUDIO API
-// ============================================================================
-class SoundEngine {
-  private ctx: AudioContext | null = null;
-  public muted: boolean = false;
-
-  private init() {
-    if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
+    // ============================================================================
+    // ENJIN BUNYI WEB AUDIO API
+    // ============================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
       }
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
-  }
 
-  public playTone(freq: number, type: OscillatorType, duration: number, delay = 0, gainVal = 0.15) {
-    if (this.muted) return;
-    try {
-      this.init();
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
-      gain.gain.setValueAtTime(gainVal, this.ctx.currentTime + delay);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(this.ctx.currentTime + delay);
-      osc.stop(this.ctx.currentTime + delay + duration);
-    } catch {
-      // Abaikan jika browser menyekat audio sebelum interaksi
-    }
-  }
-
-  public playClick() {
-    this.playTone(520, 'sine', 0.08, 0, 0.12);
-  }
-
-  public playCountdownBeep(final = false) {
-    if (final) {
-      this.playTone(880, 'triangle', 0.35, 0, 0.2);
-    } else {
-      this.playTone(440, 'sine', 0.18, 0, 0.15);
-    }
-  }
-
-  public playAnswerSubmit() {
-    this.playTone(587.33, 'sine', 0.1, 0, 0.14);
-    this.playTone(783.99, 'sine', 0.15, 0.06, 0.14);
-  }
-
-  public playFanfare() {
-    if (this.muted) return;
-    const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
-    const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
-    const durs = [0.15, 0.15, 0.15, 0.2, 0.15, 0.5];
-    notes.forEach((n, i) => this.playTone(n, 'triangle', durs[i], times[i], 0.18));
-  }
-}
-
-const sound = new SoundEngine();
-
-// ============================================================================
-// KOMPONEN KONFETI KEMENANGAN
-// ============================================================================
-const ConfettiCanvas: React.FC = () => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let animId: number;
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const colors = ['#FACC15', '#3B82F6', '#A855F7', '#22C55E', '#EF4444', '#F472B6'];
-    const particles = Array.from({ length: 130 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height - canvas.height,
-      w: Math.random() * 10 + 6,
-      h: Math.random() * 6 + 4,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      speedY: Math.random() * 3 + 2,
-      speedX: Math.random() * 2 - 1,
-      rot: Math.random() * 360,
-      rotSpeed: Math.random() * 6 - 3
-    }));
-
-    const render = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particles.forEach((p) => {
-        p.y += p.speedY;
-        p.x += p.speedX;
-        p.rot += p.rotSpeed;
-        if (p.y > canvas.height) {
-          p.y = -20;
-          p.x = Math.random() * canvas.width;
+      init() {
+        if (!this.ctx && typeof window !== 'undefined') {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
         }
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rot * Math.PI) / 180);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-      animId = requestAnimationFrame(render);
-    };
-    render();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', resize);
-    };
-  }, []);
-
-  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-40" />;
-};
-
-// ============================================================================
-// STRUKTUR DATA JAWAPAN & REKOD SEJARAH
-// ============================================================================
-interface PlayerAnswerRecord {
-  questionId: number;
-  selected: boolean;
-  isCorrect: boolean;
-  answeredAtMs: number;
-}
-
-interface SavedHistoryRecord {
-  id: string;
-  pin: string;
-  dateStr: string;
-  timestampMs: number;
-  syncedToSheets: boolean;
-  participants: Array<{
-    rank: number;
-    name: string;
-    avatar: string;
-    score: number;
-    correctCount: number;
-    wrongCount: number;
-    totalTimeSec: number;
-    answers: Record<string, PlayerAnswerRecord>;
-  }>;
-}
-
-// ============================================================================
-// FUNGSI BANTUAN FORMAT MASA
-// ============================================================================
-function formatDuration(seconds: number): string {
-  if (!seconds || seconds < 0) return '0.0s';
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const mins = Math.floor(seconds / 60);
-  const secs = (seconds % 60).toFixed(1);
-  return `${mins}m ${secs}s`;
-}
-
-// ============================================================================
-// KOMPONEN UTAMA APLIKASI
-// ============================================================================
-export default function App() {
-  // Navigasi paparan ('home', 'solo', 'history', 'sheets_setup')
-  const [view, setView] = useState<'home' | 'solo' | 'history' | 'sheets_setup'>('home');
-  const [muted, setMuted] = useState(false);
-  const [toastMsg, setToastMsg] = useState<{ text: string; type: 'error' | 'info' | 'success' } | null>(null);
-  const [nowTick, setNowTick] = useState<number>(Date.now());
-
-  // Tetapan Google Sheets URL
-  const [sheetsUrl, setSheetsUrl] = useState<string>(() => {
-    try {
-      return localStorage.getItem(LOCAL_URL_KEY) || DEFAULT_SHEETS_WEBHOOK_URL;
-    } catch {
-      return DEFAULT_SHEETS_WEBHOOK_URL;
-    }
-  });
-  const [urlInput, setUrlInput] = useState<string>(sheetsUrl);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'local_only'>('idle');
-
-  // Keadaan Mod Jawab Kuiz
-  const [soloStage, setSoloStage] = useState<'setup' | 'countdown' | 'playing' | 'finished'>('setup');
-  const [soloName, setSoloName] = useState<string>('');
-  const [soloAvatar, setSoloAvatar] = useState<string>(AVATARS[0].emoji);
-  const [soloCountdownStartMs, setSoloCountdownStartMs] = useState<number>(0);
-  const [soloStartMs, setSoloStartMs] = useState<number>(0);
-  const [soloAnswers, setSoloAnswers] = useState<Record<string, PlayerAnswerRecord>>({});
-  const [soloTotalTimeSec, setSoloTotalTimeSec] = useState<number>(0);
-  const [soloSavedToHistory, setSoloSavedToHistory] = useState<boolean>(false);
-
-  // Keadaan Rekod Sejarah (Disimpan dalam localStorage & dihantar ke Google Sheets)
-  const [historyList, setHistoryList] = useState<SavedHistoryRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
-      return raw ? (JSON.parse(raw) as SavedHistoryRecord[]) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [selectedHistory, setSelectedHistory] = useState<SavedHistoryRecord | null>(null);
-  const [searchParticipantQuery, setSearchParticipantQuery] = useState<string>('');
-
-  const showNotification = (text: string, type: 'error' | 'info' | 'success' = 'info') => {
-    setToastMsg({ text, type });
-    setTimeout(() => {
-      setToastMsg((prev) => (prev?.text === text ? null : prev));
-    }, 4500);
-  };
-
-  const toggleMute = () => {
-    sound.muted = !muted;
-    setMuted(!muted);
-  };
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNowTick(Date.now());
-    }, 100);
-    return () => clearInterval(interval);
-  }, []);
-
-  const saveHistoryLocally = (updatedList: SavedHistoryRecord[]) => {
-    setHistoryList(updatedList);
-    try {
-      localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(updatedList));
-    } catch {
-      // Abaikan jika storan penuh
-    }
-  };
-
-  // ============================================================================
-  // PENGIRAAN FASA COUNTDOWN
-  // ============================================================================
-  const soloCountdownRemaining = useMemo(() => {
-    if (view !== 'solo' || soloStage !== 'countdown' || !soloCountdownStartMs) return 0;
-    const elapsed = (nowTick - soloCountdownStartMs) / 1000;
-    return Math.max(0, Math.ceil(3 - elapsed));
-  }, [view, soloStage, soloCountdownStartMs, nowTick]);
-
-  const lastSoloBeepRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (view === 'solo' && soloStage === 'countdown') {
-      if (soloCountdownRemaining > 0 && lastSoloBeepRef.current !== soloCountdownRemaining) {
-        lastSoloBeepRef.current = soloCountdownRemaining;
-        sound.playCountdownBeep(false);
-      } else if (soloCountdownRemaining === 0 && lastSoloBeepRef.current !== 0) {
-        lastSoloBeepRef.current = 0;
-        sound.playCountdownBeep(true);
-        setSoloStartMs(Date.now());
-        setSoloStage('playing');
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
       }
-    } else {
-      lastSoloBeepRef.current = null;
-    }
-  }, [view, soloStage, soloCountdownRemaining]);
 
-  // ============================================================================
-  // HANTAR REKOD KE GOOGLE SHEETS
-  // ============================================================================
-  const sendRecordToGoogleSheets = async (
-    targetUrl: string,
-    payload: Record<string, string | number>
-  ): Promise<boolean> => {
-    if (!targetUrl || !targetUrl.startsWith('http')) return false;
-    try {
-      await fetch(targetUrl, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8'
-        },
-        body: JSON.stringify(payload)
-      });
-      return true;
-    } catch (err) {
-      console.error('Ralat menghantar ke Google Sheets:', err);
-      return false;
-    }
-  };
-
-  // ============================================================================
-  // TINDAKAN MOD JAWAB KUIZ
-  // ============================================================================
-  const openSoloMode = () => {
-    sound.playClick();
-    setSoloStage('setup');
-    setSoloAnswers({});
-    setSoloTotalTimeSec(0);
-    setSoloSavedToHistory(false);
-    setSyncStatus('idle');
-    setView('solo');
-  };
-
-  const handleStartSoloQuiz = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanName = soloName.trim() || 'Guru Prasekolah';
-    setSoloName(cleanName);
-    sound.playClick();
-    setSoloAnswers({});
-    setSoloTotalTimeSec(0);
-    setSoloSavedToHistory(false);
-    setSyncStatus('idle');
-    setSoloCountdownStartMs(Date.now());
-    setSoloStage('countdown');
-  };
-
-  const soloAnsweredCount = Object.keys(soloAnswers).length;
-  const soloCurrentQuestion = FIXED_QUESTIONS[soloAnsweredCount] || null;
-
-  const handleSoloAnswerSubmit = async (choice: boolean) => {
-    if (soloStage !== 'playing' || !soloCurrentQuestion) return;
-    const qKey = String(soloCurrentQuestion.id);
-    if (soloAnswers[qKey]) return;
-
-    sound.playAnswerSubmit();
-    const nowMs = Date.now();
-    const isCorrect = choice === soloCurrentQuestion.answer;
-
-    const updated: Record<string, PlayerAnswerRecord> = {
-      ...soloAnswers,
-      [qKey]: {
-        questionId: soloCurrentQuestion.id,
-        selected: choice,
-        isCorrect,
-        answeredAtMs: nowMs
+      playTone(freq, type, duration, delay = 0, gainVal = 0.15) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+          gain.gain.setValueAtTime(gainVal, this.ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(this.ctx.currentTime + delay);
+          osc.stop(this.ctx.currentTime + delay + duration);
+        } catch (e) {}
       }
-    };
-    setSoloAnswers(updated);
 
-    const newCount = Object.keys(updated).length;
-    if (newCount >= FIXED_QUESTIONS.length) {
-      const elapsedSec = Math.max(0.1, Number(((nowMs - soloStartMs) / 1000).toFixed(2)));
-      setSoloTotalTimeSec(elapsedSec);
-      setSoloStage('finished');
-      sound.playFanfare();
+      playClick() {
+        this.playTone(520, 'sine', 0.08, 0, 0.12);
+      }
 
-      if (!soloSavedToHistory) {
-        setSoloSavedToHistory(true);
-        let correctCount = 0;
-        let wrongCount = 0;
-        Object.values(updated).forEach((rec) => {
-          if (rec.isCorrect) correctCount++;
-          else wrongCount++;
-        });
-        const score = correctCount * 10;
-        const cleanPlayerName = soloName.trim() || 'Guru Prasekolah';
-        const dateStr = new Date().toLocaleString('ms-MY', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        });
+      playCountdownBeep(final = false) {
+        if (final) {
+          this.playTone(880, 'triangle', 0.35, 0, 0.2);
+        } else {
+          this.playTone(440, 'sine', 0.18, 0, 0.15);
+        }
+      }
 
-        let isSynced = false;
-        if (sheetsUrl.trim()) {
-          setSyncStatus('syncing');
-          const sheetsPayload: Record<string, string | number> = {
-            dateStr,
-            name: cleanPlayerName,
-            score,
-            correctCount,
-            wrongCount,
-            totalTimeSec: Number(elapsedSec.toFixed(1))
-          };
-          FIXED_QUESTIONS.forEach((q) => {
-            const ans = updated[String(q.id)];
-            sheetsPayload[`q${q.id}`] = ans
-              ? `${ans.selected ? 'Betul' : 'Salah'} (${ans.isCorrect ? 'Betul' : 'Salah'})`
-              : '-';
+      playAnswerSubmit() {
+        this.playTone(587.33, 'sine', 0.1, 0, 0.14);
+        this.playTone(783.99, 'sine', 0.15, 0.06, 0.14);
+      }
+
+      playFanfare() {
+        if (this.muted) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+        const durs = [0.15, 0.15, 0.15, 0.2, 0.15, 0.5];
+        notes.forEach((n, i) => this.playTone(n, 'triangle', durs[i], times[i], 0.18));
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // ============================================================================
+    // KOMPONEN KONFETI KEMENANGAN
+    // ============================================================================
+    function ConfettiCanvas() {
+      const canvasRef = useRef(null);
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        let animId;
+        const resize = () => {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        };
+        resize();
+        window.addEventListener('resize', resize);
+
+        const colors = ['#FACC15', '#3B82F6', '#A855F7', '#22C55E', '#EF4444', '#F472B6'];
+        const particles = Array.from({ length: 130 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height - canvas.height,
+          w: Math.random() * 10 + 6,
+          h: Math.random() * 6 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          speedY: Math.random() * 3 + 2,
+          speedX: Math.random() * 2 - 1,
+          rot: Math.random() * 360,
+          rotSpeed: Math.random() * 6 - 3
+        }));
+
+        const render = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          particles.forEach((p) => {
+            p.y += p.speedY;
+            p.x += p.speedX;
+            p.rot += p.rotSpeed;
+            if (p.y > canvas.height) {
+              p.y = -20;
+              p.x = Math.random() * canvas.width;
+            }
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
           });
-          isSynced = await sendRecordToGoogleSheets(sheetsUrl.trim(), sheetsPayload);
-          setSyncStatus(isSynced ? 'synced' : 'local_only');
-          if (isSynced) {
-            showNotification('Keputusan berjaya dihantar ke Google Sheets!', 'success');
+          animId = requestAnimationFrame(render);
+        };
+        render();
+
+        return () => {
+          cancelAnimationFrame(animId);
+          window.removeEventListener('resize', resize);
+        };
+      }, []);
+
+      return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-40" />;
+    }
+
+    function formatDuration(seconds) {
+      if (!seconds || seconds < 0) return '0.0s';
+      if (seconds < 60) return `${seconds.toFixed(1)}s`;
+      const mins = Math.floor(seconds / 60);
+      const secs = (seconds % 60).toFixed(1);
+      return `${mins}m ${secs}s`;
+    }
+
+    // ============================================================================
+    // KOMPONEN UTAMA APLIKASI
+    // ============================================================================
+    function App() {
+      const [view, setView] = useState('home');
+      const [muted, setMuted] = useState(false);
+      const [toastMsg, setToastMsg] = useState(null);
+      const [nowTick, setNowTick] = useState(Date.now());
+
+      const [sheetsUrl, setSheetsUrl] = useState(() => {
+        try {
+          return localStorage.getItem(LOCAL_URL_KEY) || DEFAULT_SHEETS_WEBHOOK_URL;
+        } catch {
+          return DEFAULT_SHEETS_WEBHOOK_URL;
+        }
+      });
+      const [urlInput, setUrlInput] = useState(sheetsUrl);
+      const [syncStatus, setSyncStatus] = useState('idle');
+
+      const [soloStage, setSoloStage] = useState('setup');
+      const [soloName, setSoloName] = useState('');
+      const [soloAvatar, setSoloAvatar] = useState(AVATARS[0].emoji);
+      const [soloCountdownStartMs, setSoloCountdownStartMs] = useState(0);
+      const [soloStartMs, setSoloStartMs] = useState(0);
+      const [soloAnswers, setSoloAnswers] = useState({});
+      const [soloTotalTimeSec, setSoloTotalTimeSec] = useState(0);
+      const [soloSavedToHistory, setSoloSavedToHistory] = useState(false);
+
+      const [historyList, setHistoryList] = useState(() => {
+        try {
+          const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      });
+      const [selectedHistory, setSelectedHistory] = useState(null);
+      const [searchParticipantQuery, setSearchParticipantQuery] = useState('');
+
+      const showNotification = (text, type = 'info') => {
+        setToastMsg({ text, type });
+        setTimeout(() => {
+          setToastMsg((prev) => (prev && prev.text === text ? null : prev));
+        }, 4500);
+      };
+
+      const toggleMute = () => {
+        sound.muted = !muted;
+        setMuted(!muted);
+      };
+
+      useEffect(() => {
+        const interval = setInterval(() => {
+          setNowTick(Date.now());
+        }, 100);
+        return () => clearInterval(interval);
+      }, []);
+
+      const saveHistoryLocally = (updatedList) => {
+        setHistoryList(updatedList);
+        try {
+          localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(updatedList));
+        } catch {}
+      };
+
+      const soloCountdownRemaining = useMemo(() => {
+        if (view !== 'solo' || soloStage !== 'countdown' || !soloCountdownStartMs) return 0;
+        const elapsed = (nowTick - soloCountdownStartMs) / 1000;
+        return Math.max(0, Math.ceil(3 - elapsed));
+      }, [view, soloStage, soloCountdownStartMs, nowTick]);
+
+      const lastSoloBeepRef = useRef(null);
+      useEffect(() => {
+        if (view === 'solo' && soloStage === 'countdown') {
+          if (soloCountdownRemaining > 0 && lastSoloBeepRef.current !== soloCountdownRemaining) {
+            lastSoloBeepRef.current = soloCountdownRemaining;
+            sound.playCountdownBeep(false);
+          } else if (soloCountdownRemaining === 0 && lastSoloBeepRef.current !== 0) {
+            lastSoloBeepRef.current = 0;
+            sound.playCountdownBeep(true);
+            setSoloStartMs(Date.now());
+            setSoloStage('playing');
           }
         } else {
-          setSyncStatus('local_only');
+          lastSoloBeepRef.current = null;
         }
+      }, [view, soloStage, soloCountdownRemaining]);
 
-        const historyDocId = `SHEETS_${nowMs}`;
-        const historyRecord: SavedHistoryRecord = {
-          id: historyDocId,
-          pin: 'GOOGLE-SHEETS',
-          dateStr,
-          timestampMs: nowMs,
-          syncedToSheets: isSynced,
-          participants: [
-            {
-              rank: 1,
-              name: cleanPlayerName,
-              avatar: soloAvatar,
-              score,
-              correctCount,
-              wrongCount,
-              totalTimeSec: elapsedSec,
-              answers: updated
-            }
-          ]
+      const sendRecordToGoogleSheets = async (targetUrl, payload) => {
+        if (!targetUrl || !targetUrl.startsWith('http')) return false;
+        try {
+          await fetch(targetUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify(payload)
+          });
+          return true;
+        } catch (err) {
+          console.error('Ralat menghantar ke Google Sheets:', err);
+          return false;
+        }
+      };
+
+      const openSoloMode = () => {
+        sound.playClick();
+        setSoloStage('setup');
+        setSoloAnswers({});
+        setSoloTotalTimeSec(0);
+        setSoloSavedToHistory(false);
+        setSyncStatus('idle');
+        setView('solo');
+      };
+
+      const handleStartSoloQuiz = (e) => {
+        e.preventDefault();
+        const cleanName = soloName.trim() || 'Guru Prasekolah';
+        setSoloName(cleanName);
+        sound.playClick();
+        setSoloAnswers({});
+        setSoloTotalTimeSec(0);
+        setSoloSavedToHistory(false);
+        setSyncStatus('idle');
+        setSoloCountdownStartMs(Date.now());
+        setSoloStage('countdown');
+      };
+
+      const soloAnsweredCount = Object.keys(soloAnswers).length;
+      const soloCurrentQuestion = FIXED_QUESTIONS[soloAnsweredCount] || null;
+
+      const handleSoloAnswerSubmit = async (choice) => {
+        if (soloStage !== 'playing' || !soloCurrentQuestion) return;
+        const qKey = String(soloCurrentQuestion.id);
+        if (soloAnswers[qKey]) return;
+
+        sound.playAnswerSubmit();
+        const nowMs = Date.now();
+        const isCorrect = choice === soloCurrentQuestion.answer;
+
+        const updated = {
+          ...soloAnswers,
+          [qKey]: {
+            questionId: soloCurrentQuestion.id,
+            selected: choice,
+            isCorrect,
+            answeredAtMs: nowMs
+          }
         };
+        setSoloAnswers(updated);
 
-        saveHistoryLocally([historyRecord, ...historyList]);
-      }
-    }
-  };
+        const newCount = Object.keys(updated).length;
+        if (newCount >= FIXED_QUESTIONS.length) {
+          const elapsedSec = Math.max(0.1, Number(((nowMs - soloStartMs) / 1000).toFixed(2)));
+          setSoloTotalTimeSec(elapsedSec);
+          setSoloStage('finished');
+          sound.playFanfare();
 
-  const soloElapsedSec = useMemo(() => {
-    if (soloStage === 'finished') return soloTotalTimeSec;
-    if (soloStage !== 'playing' || !soloStartMs) return 0;
-    return Math.max(0, (nowTick - soloStartMs) / 1000);
-  }, [soloStage, soloStartMs, soloTotalTimeSec, nowTick]);
+          if (!soloSavedToHistory) {
+            setSoloSavedToHistory(true);
+            let correctCount = 0;
+            let wrongCount = 0;
+            Object.values(updated).forEach((rec) => {
+              if (rec.isCorrect) correctCount++;
+              else wrongCount++;
+            });
+            const score = correctCount * 10;
+            const cleanPlayerName = soloName.trim() || 'Guru Prasekolah';
+            const dateStr = new Date().toLocaleString('ms-MY', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
 
-  // ============================================================================
-  // EKSPORT CSV & CETAK KEPUTUSAN
-  // ============================================================================
-  const exportHistoryToCSV = (record: SavedHistoryRecord) => {
-    sound.playClick();
-    const headers = [
-      'Kedudukan',
-      'Nama Peserta',
-      'Tarikh & Masa',
-      'Markah (/100)',
-      'Jawapan Betul',
-      'Jawapan Salah',
-      'Masa Keseluruhan (Saat)',
-      ...FIXED_QUESTIONS.map((q) => `S${q.id} (${q.answer ? 'Betul' : 'Salah'})`)
-    ];
+            let isSynced = false;
+            if (sheetsUrl.trim()) {
+              setSyncStatus('syncing');
+              const sheetsPayload = {
+                dateStr,
+                name: cleanPlayerName,
+                score,
+                correctCount,
+                wrongCount,
+                totalTimeSec: Number(elapsedSec.toFixed(1))
+              };
+              FIXED_QUESTIONS.forEach((q) => {
+                const ans = updated[String(q.id)];
+                sheetsPayload[`q${q.id}`] = ans
+                  ? `${ans.selected ? 'Betul' : 'Salah'} (${ans.isCorrect ? 'Betul' : 'Salah'})`
+                  : '-';
+              });
+              isSynced = await sendRecordToGoogleSheets(sheetsUrl.trim(), sheetsPayload);
+              setSyncStatus(isSynced ? 'synced' : 'local_only');
+              if (isSynced) {
+                showNotification('Keputusan berjaya dihantar ke Google Sheets!', 'success');
+              }
+            } else {
+              setSyncStatus('local_only');
+            }
 
-    const rows = record.participants.map((p) => {
-      const qCols = FIXED_QUESTIONS.map((q) => {
-        const ans = p.answers?.[String(q.id)];
-        if (!ans) return 'Tiada Jawapan';
-        return `${ans.selected ? 'Betul' : 'Salah'} (${ans.isCorrect ? '10m' : '0m'})`;
-      });
-      return [
-        p.rank,
-        `"${p.name.replace(/"/g, '""')}"`,
-        `"${record.dateStr}"`,
-        p.score,
-        p.correctCount,
-        p.wrongCount,
-        p.totalTimeSec.toFixed(1),
-        ...qCols
-      ].join(',');
-    });
+            const historyRecord = {
+              id: `SHEETS_${nowMs}`,
+              pin: 'GOOGLE-SHEETS',
+              dateStr,
+              timestampMs: nowMs,
+              syncedToSheets: isSynced,
+              participants: [
+                {
+                  rank: 1,
+                  name: cleanPlayerName,
+                  avatar: soloAvatar,
+                  score,
+                  correctCount,
+                  wrongCount,
+                  totalTimeSec: elapsedSec,
+                  answers: updated
+                }
+              ]
+            };
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `Rekod_Kuiz_Pedagogi_${record.timestampMs}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showNotification('Fail CSV berjaya dimuat turun!', 'success');
-  };
+            saveHistoryLocally([historyRecord, ...historyList]);
+          }
+        }
+      };
 
-  const exportAllHistoryToCSV = () => {
-    if (historyList.length === 0) return;
-    sound.playClick();
-    const headers = [
-      'Bil',
-      'Tarikh & Masa',
-      'Nama Peserta',
-      'Markah (/100)',
-      'Jawapan Betul',
-      'Jawapan Salah',
-      'Masa Keseluruhan (Saat)',
-      ...FIXED_QUESTIONS.map((q) => `S${q.id} (${q.answer ? 'Betul' : 'Salah'})`)
-    ];
+      const soloElapsedSec = useMemo(() => {
+        if (soloStage === 'finished') return soloTotalTimeSec;
+        if (soloStage !== 'playing' || !soloStartMs) return 0;
+        return Math.max(0, (nowTick - soloStartMs) / 1000);
+      }, [soloStage, soloStartMs, soloTotalTimeSec, nowTick]);
 
-    const rows = historyList.map((rec, idx) => {
-      const p = rec.participants[0];
-      const qCols = FIXED_QUESTIONS.map((q) => {
-        const ans = p?.answers?.[String(q.id)];
-        if (!ans) return 'Tiada Jawapan';
-        return `${ans.selected ? 'Betul' : 'Salah'} (${ans.isCorrect ? '10m' : '0m'})`;
-      });
-      return [
-        idx + 1,
-        `"${rec.dateStr}"`,
-        `"${(p?.name || 'Peserta').replace(/"/g, '""')}"`,
-        p?.score ?? 0,
-        p?.correctCount ?? 0,
-        p?.wrongCount ?? 0,
-        (p?.totalTimeSec ?? 0).toFixed(1),
-        ...qCols
-      ].join(',');
-    });
+      const exportHistoryToCSV = (record) => {
+        sound.playClick();
+        const headers = [
+          'Kedudukan',
+          'Nama Peserta',
+          'Tarikh & Masa',
+          'Markah (/100)',
+          'Jawapan Betul',
+          'Jawapan Salah',
+          'Masa Keseluruhan (Saat)',
+          ...FIXED_QUESTIONS.map((q) => `S${q.id} (${q.answer ? 'Betul' : 'Salah'})`)
+        ];
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `Semua_Rekod_Kuiz_Pedagogi.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showNotification('Semua rekod CSV berjaya dimuat turun untuk Google Sheets!', 'success');
-  };
+        const rows = record.participants.map((p) => {
+          const qCols = FIXED_QUESTIONS.map((q) => {
+            const ans = p.answers ? p.answers[String(q.id)] : null;
+            if (!ans) return 'Tiada Jawapan';
+            return `${ans.selected ? 'Betul' : 'Salah'} (${ans.isCorrect ? '10m' : '0m'})`;
+          });
+          return [
+            p.rank,
+            `"${p.name.replace(/"/g, '""')}"`,
+            `"${record.dateStr}"`,
+            p.score,
+            p.correctCount,
+            p.wrongCount,
+            p.totalTimeSec.toFixed(1),
+            ...qCols
+          ].join(',');
+        });
 
-  const handlePrint = () => {
-    sound.playClick();
-    window.print();
-  };
+        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Rekod_Kuiz_Pedagogi_${record.timestampMs}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showNotification('Fail CSV berjaya dimuat turun!', 'success');
+      };
 
-  const handleSaveSheetsUrl = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = urlInput.trim();
-    setSheetsUrl(trimmed);
-    try {
-      if (trimmed) {
-        localStorage.setItem(LOCAL_URL_KEY, trimmed);
-      } else {
-        localStorage.removeItem(LOCAL_URL_KEY);
-      }
-    } catch {
-      // Abaikan
-    }
-    sound.playClick();
-    showNotification(
-      trimmed
-        ? 'URL Google Sheets berjaya disimpan! Semua keputusan baharu akan terus direkod ke Google Sheets.'
-        : 'URL Google Sheets dikosongkan. Rekod disimpan secara tempatan & CSV.',
-      'success'
-    );
-    setView('home');
-  };
+      const exportAllHistoryToCSV = () => {
+        if (historyList.length === 0) return;
+        sound.playClick();
+        const headers = [
+          'Bil',
+          'Tarikh & Masa',
+          'Nama Peserta',
+          'Markah (/100)',
+          'Jawapan Betul',
+          'Jawapan Salah',
+          'Masa Keseluruhan (Saat)',
+          ...FIXED_QUESTIONS.map((q) => `S${q.id} (${q.answer ? 'Betul' : 'Salah'})`)
+        ];
 
-  const copyAppsScriptCode = () => {
-    navigator.clipboard?.writeText(APPS_SCRIPT_TEMPLATE);
-    sound.playClick();
-    showNotification('Kod Google Apps Script berjaya disalin!', 'success');
-  };
+        const rows = historyList.map((rec, idx) => {
+          const p = rec.participants[0];
+          const qCols = FIXED_QUESTIONS.map((q) => {
+            const ans = p && p.answers ? p.answers[String(q.id)] : null;
+            if (!ans) return 'Tiada Jawapan';
+            return `${ans.selected ? 'Betul' : 'Salah'} (${ans.isCorrect ? '10m' : '0m'})`;
+          });
+          return [
+            idx + 1,
+            `"${rec.dateStr}"`,
+            `"${((p && p.name) || 'Peserta').replace(/"/g, '""')}"`,
+            p ? p.score : 0,
+            p ? p.correctCount : 0,
+            p ? p.wrongCount : 0,
+            (p ? p.totalTimeSec : 0).toFixed(1),
+            ...qCols
+          ].join(',');
+        });
 
-  // ============================================================================
-  // PAPARAN UTAMA (RENDER)
-  // ============================================================================
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-[#190B36] via-[#1E1B4B] to-[#0F2954] text-white font-sans selection:bg-yellow-400 selection:text-indigo-950 flex flex-col">
-      {/* Bar Navigasi Atas */}
-      <header className="w-full border-b border-white/10 bg-indigo-950/60 backdrop-blur-md sticky top-0 z-30 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <button
-            onClick={() => {
-              sound.playClick();
-              setView('home');
-            }}
-            className="flex items-center gap-2.5 text-left group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-yellow-400 to-amber-300 text-indigo-950 flex items-center justify-center font-black text-xl shadow-lg group-hover:scale-105 transition">
-              ✓✗
-            </div>
-            <div>
-              <div className="font-black text-base sm:text-lg tracking-tight text-white leading-none">
-                Kuiz Pedagogi
-              </div>
-              <div className="text-[11px] font-bold text-yellow-300 tracking-wider uppercase mt-0.5">
-                Betul atau Salah • Prasekolah
-              </div>
-            </div>
-          </button>
+        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Semua_Rekod_Kuiz_Pedagogi.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showNotification('Semua rekod CSV berjaya dimuat turun!', 'success');
+      };
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {view === 'home' && (
-              <>
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    setUrlInput(sheetsUrl);
-                    setView('sheets_setup');
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-sm font-bold text-emerald-300 border border-emerald-400/40 flex items-center gap-1.5 transition"
-                  title="Sambung Google Sheets"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span className="hidden sm:inline">
-                    {sheetsUrl ? 'Google Sheets Aktif' : 'Paut Google Sheets'}
-                  </span>
-                </button>
+      const handlePrint = () => {
+        sound.playClick();
+        window.print();
+      };
 
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    setSelectedHistory(null);
-                    setView('history');
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold text-yellow-300 border border-yellow-400/30 flex items-center gap-1.5 transition"
-                >
-                  <History className="w-4 h-4" />
-                  <span className="hidden sm:inline">Rekod & Sejarah</span>
-                </button>
-              </>
-            )}
+      const handleSaveSheetsUrl = (e) => {
+        e.preventDefault();
+        const trimmed = urlInput.trim();
+        setSheetsUrl(trimmed);
+        try {
+          if (trimmed) {
+            localStorage.setItem(LOCAL_URL_KEY, trimmed);
+          } else {
+            localStorage.removeItem(LOCAL_URL_KEY);
+          }
+        } catch {}
+        sound.playClick();
+        showNotification(
+          trimmed
+            ? 'URL Google Sheets berjaya disimpan!'
+            : 'URL Google Sheets dikosongkan.',
+          'success'
+        );
+        setView('home');
+      };
 
-            <button
-              onClick={toggleMute}
-              aria-label="Togol Bunyi"
-              className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/10 transition"
-              title={muted ? 'Nyahsenyap Bunyi' : 'Senyapkan Bunyi'}
-            >
-              {muted ? <VolumeX className="w-5 h-5 text-rose-400" /> : <Volume2 className="w-5 h-5 text-yellow-300" />}
-            </button>
-          </div>
-        </div>
-      </header>
+      const copyAppsScriptCode = () => {
+        const textArea = document.createElement("textarea");
+        textArea.value = APPS_SCRIPT_TEMPLATE;
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          showNotification('Kod Google Apps Script berjaya disalin!', 'success');
+        } catch (err) {
+          showNotification('Sila salin kod secara manual daripada kotak di bawah.', 'info');
+        }
+        document.body.removeChild(textArea);
+        sound.playClick();
+      };
 
-      {/* Pemberitahuan Toast */}
-      {toastMsg && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-2xl font-bold text-sm flex items-center gap-2.5 border backdrop-blur-md animate-bounce max-w-[92vw] text-center bg-indigo-950/95 border-yellow-400 text-white">
-          <Sparkles className="w-5 h-5 text-yellow-400 shrink-0" />
-          <span>{toastMsg.text}</span>
-        </div>
-      )}
-
-      {/* KANDUNGAN UTAMA MENGIKUT HALAMAN */}
-      <main className="flex-1 flex flex-col justify-center">
-        {/* ==================================================================
-            1. HALAMAN UTAMA
-        ================================================================== */}
-        {view === 'home' && (
-          <div className="max-w-5xl mx-auto w-full px-4 py-10 sm:py-16 flex flex-col items-center text-center space-y-10">
-            <div className="space-y-4 max-w-3xl">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-xs sm:text-sm font-extrabold uppercase tracking-wider">
-                <Sparkles className="w-4 h-4 text-yellow-300" /> Kuiz Interaktif Guru Prasekolah
-              </div>
-              <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-tight">
-                Kuiz Pedagogi:{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-300 to-yellow-500">
-                  Betul atau Salah
-                </span>
-              </h1>
-              <p className="text-indigo-200 text-base sm:text-xl max-w-2xl mx-auto leading-relaxed">
-                Uji kefahaman pedagogi pendidikan awal kanak-kanak dengan menjawab kesemua 10 soalan. Semua keputusan disimpan terus ke Google Sheets & boleh dieksport ke CSV!
-              </p>
-            </div>
-
-            {/* Kad Utama Mula Kuiz */}
-            <div className="w-full max-w-xl">
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-[#190B36] via-[#1E1B4B] to-[#0F2954] text-white selection:bg-yellow-400 selection:text-indigo-950 flex flex-col">
+          {/* Bar Navigasi Atas */}
+          <header className="w-full border-b border-white/10 bg-indigo-950/60 backdrop-blur-md sticky top-0 z-30 print:hidden">
+            <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
               <button
-                onClick={openSoloMode}
-                className="w-full group relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-700 to-indigo-800 p-8 sm:p-10 text-center border-2 border-yellow-400/70 hover:border-yellow-300 shadow-2xl transition-all duration-300 hover:-translate-y-1 active:scale-98 flex flex-col items-center"
+                onClick={() => {
+                  sound.playClick();
+                  setView('home');
+                }}
+                className="flex items-center gap-2.5 text-left group"
               >
-                <div className="w-16 h-16 rounded-2xl bg-yellow-400 text-indigo-950 flex items-center justify-center mb-5 shadow-lg group-hover:scale-110 transition">
-                  <UserCheck className="w-9 h-9" />
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-yellow-400 to-amber-300 text-indigo-950 flex items-center justify-center font-black text-xl shadow-lg group-hover:scale-105 transition">
+                  ✓✗
                 </div>
-                <h2 className="text-3xl font-black text-white mb-2">Mula Kuiz Pedagogi</h2>
-                <p className="text-emerald-100 text-sm sm:text-base leading-relaxed max-w-md">
-                  Jawab 10 soalan Betul atau Salah mengikut kelajuan anda sendiri dan lihat markah penuh serta semakan jawapan.
-                </p>
-                <div className="mt-7 px-8 py-3.5 rounded-2xl bg-yellow-400 group-hover:bg-yellow-300 text-indigo-950 font-black text-base uppercase tracking-wider shadow-lg flex items-center gap-2 transition">
-                  <Play className="w-5 h-5 fill-current" /> Mula Sekarang
+                <div>
+                  <div className="font-black text-base sm:text-lg tracking-tight text-white leading-none">
+                    Kuiz Pedagogi
+                  </div>
+                  <div className="text-[11px] font-bold text-yellow-300 tracking-wider uppercase mt-0.5">
+                    Betul atau Salah • Prasekolah
+                  </div>
                 </div>
               </button>
-            </div>
 
-            {/* Info Ringkas Mekanisme */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-4xl pt-2">
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
-                <div className="text-2xl font-black text-yellow-300">10</div>
-                <div className="text-xs text-indigo-200 font-semibold mt-0.5">Soalan Pedagogi</div>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
-                <div className="text-2xl font-black text-emerald-400">100</div>
-                <div className="text-xs text-indigo-200 font-semibold mt-0.5">Markah Penuh</div>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
-                <div className="text-2xl font-black text-blue-300">Sheets</div>
-                <div className="text-xs text-indigo-200 font-semibold mt-0.5">Simpan Automatik</div>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
-                <div className="text-2xl font-black text-purple-300">CSV</div>
-                <div className="text-xs text-indigo-200 font-semibold mt-0.5">Rekod & Cetak</div>
-              </div>
-            </div>
-          </div>
-        )}
+              <div className="flex items-center gap-2 sm:gap-3">
+                {view === 'home' && (
+                  <>
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        setUrlInput(sheetsUrl);
+                        setView('sheets_setup');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-sm font-bold text-emerald-300 border border-emerald-400/40 flex items-center gap-1.5 transition"
+                    >
+                      <span>📊</span>
+                      <span className="hidden sm:inline">
+                        {sheetsUrl ? 'Google Sheets Aktif' : 'Paut Google Sheets'}
+                      </span>
+                    </button>
 
-        {/* ==================================================================
-            2. TETAPAN SAMBUNGAN GOOGLE SHEETS
-        ================================================================== */}
-        {view === 'sheets_setup' && (
-          <div className="max-w-3xl mx-auto w-full px-4 py-8">
-            <div className="bg-indigo-950/90 border-2 border-emerald-400/50 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-              <div className="flex items-center justify-between">
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        setSelectedHistory(null);
+                        setView('history');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold text-yellow-300 border border-yellow-400/30 flex items-center gap-1.5 transition"
+                    >
+                      <span>📜</span>
+                      <span className="hidden sm:inline">Rekod & Sejarah</span>
+                    </button>
+                  </>
+                )}
+
                 <button
-                  onClick={() => {
-                    sound.playClick();
-                    setView('home');
-                  }}
-                  className="text-indigo-300 hover:text-white flex items-center gap-1.5 text-sm font-bold"
+                  onClick={toggleMute}
+                  className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/10 transition text-sm font-bold"
+                  title={muted ? 'Nyahsenyap Bunyi' : 'Senyapkan Bunyi'}
                 >
-                  <ArrowLeft className="w-4 h-4" /> Kembali
+                  {muted ? '🔇' : '🔊'}
                 </button>
-                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-300 bg-emerald-400/10 px-3 py-1 rounded-full flex items-center gap-1.5">
-                  <FileSpreadsheet className="w-3.5 h-3.5" /> Integrasi Google Sheets
-                </span>
               </div>
+            </div>
+          </header>
 
-              <div className="space-y-1">
-                <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-2">
-                  <Settings className="w-7 h-7 text-yellow-400" /> Sambung Google Sheets
-                </h1>
-                <p className="text-indigo-200 text-sm">
-                  Simpan semua keputusan guru secara automatik terus ke fail Google Sheets anda tanpa memerlukan Firebase atau pangkalan data lain.
-                </p>
-              </div>
+          {/* Toast Notifikasi */}
+          {toastMsg && (
+            <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-2xl font-bold text-sm flex items-center gap-2.5 border backdrop-blur-md max-w-[92vw] text-center bg-indigo-950/95 border-yellow-400 text-white">
+              <span>✨</span>
+              <span>{toastMsg.text}</span>
+            </div>
+          )}
 
-              <form onSubmit={handleSaveSheetsUrl} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-yellow-300 mb-2">
-                    URL Web App Google Apps Script
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                    className="w-full bg-indigo-900/80 border-2 border-indigo-600 focus:border-emerald-400 rounded-2xl px-4 py-3.5 text-sm sm:text-base font-mono text-white placeholder:text-indigo-400 outline-none transition"
-                  />
-                  <p className="text-xs text-indigo-300 mt-1.5">
-                    Tip: Anda juga boleh menetapkan URL ini secara kekal dalam fail <code className="text-yellow-300">.env</code> sebagai <code className="text-yellow-300">VITE_GOOGLE_SHEETS_URL</code> sebelum memuat naik ke GitHub.
+          {/* KANDUNGAN UTAMA */}
+          <main className="flex-1 flex flex-col justify-center">
+            {/* 1. HALAMAN UTAMA */}
+            {view === 'home' && (
+              <div className="max-w-5xl mx-auto w-full px-4 py-10 sm:py-16 flex flex-col items-center text-center space-y-10">
+                <div className="space-y-4 max-w-3xl">
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+                    ✨ Kuiz Interaktif Guru Prasekolah
+                  </div>
+                  <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-tight">
+                    Kuiz Pedagogi:{' '}
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-300 to-yellow-500">
+                      Betul atau Salah
+                    </span>
+                  </h1>
+                  <p className="text-indigo-200 text-base sm:text-xl max-w-2xl mx-auto leading-relaxed">
+                    Uji kefahaman pedagogi pendidikan awal kanak-kanak dengan menjawab kesemua 10 soalan. Semua keputusan disimpan terus ke Google Sheets & boleh dieksport ke CSV!
                   </p>
                 </div>
 
-                <button
-                  type="submit"
-                  className="w-full py-3.5 rounded-2xl font-black text-base bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white shadow-xl transition"
-                >
-                  Simpan URL Google Sheets
-                </button>
-              </form>
-
-              <div className="bg-indigo-900/60 border border-indigo-700/70 rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-black text-yellow-300 uppercase tracking-wider">
-                    Langkah Mudah Sediakan Google Sheets (1 Minit):
-                  </h3>
+                <div className="w-full max-w-xl">
                   <button
-                    type="button"
-                    onClick={copyAppsScriptCode}
-                    className="px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-indigo-950 text-xs font-black flex items-center gap-1.5 transition"
+                    onClick={openSoloMode}
+                    className="w-full group relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-700 to-indigo-800 p-8 sm:p-10 text-center border-2 border-yellow-400/70 hover:border-yellow-300 shadow-2xl transition-all duration-300 hover:-translate-y-1 flex flex-col items-center"
                   >
-                    <Copy className="w-3.5 h-3.5" /> Salin Kod Script
+                    <div className="w-16 h-16 rounded-2xl bg-yellow-400 text-indigo-950 flex items-center justify-center mb-5 shadow-lg text-3xl group-hover:scale-110 transition">
+                      👩‍🏫
+                    </div>
+                    <h2 className="text-3xl font-black text-white mb-2">Mula Kuiz Pedagogi</h2>
+                    <p className="text-emerald-100 text-sm sm:text-base leading-relaxed max-w-md">
+                      Jawab 10 soalan Betul atau Salah mengikut kelajuan anda sendiri dan lihat markah penuh serta semakan jawapan.
+                    </p>
+                    <div className="mt-7 px-8 py-3.5 rounded-2xl bg-yellow-400 group-hover:bg-yellow-300 text-indigo-950 font-black text-base uppercase tracking-wider shadow-lg flex items-center gap-2 transition">
+                      ▶ Mula Sekarang
+                    </div>
                   </button>
                 </div>
 
-                <ol className="text-xs sm:text-sm text-indigo-200 space-y-1.5 list-decimal list-inside">
-                  <li>Buka <strong>Google Sheets</strong> baharu dan klik menu <strong>Extensions &gt; Apps Script</strong>.</li>
-                  <li>Padam kod asal dan tampal kod di bawah, kemudian klik <strong>Deploy &gt; New deployment</strong>.</li>
-                  <li>Pilih jenis <strong>Web app</strong>, tetapkan <em>Who has access</em> kepada <strong>Anyone</strong>, dan klik <strong>Deploy</strong>.</li>
-                  <li>Salin <strong>Web app URL</strong> yang diberikan dan tampal di ruangan di atas.</li>
-                </ol>
-
-                <pre className="bg-slate-950/90 text-emerald-300 p-3.5 rounded-xl text-xs font-mono overflow-x-auto border border-white/10">
-                  {APPS_SCRIPT_TEMPLATE}
-                </pre>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-4xl pt-2">
+                  <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
+                    <div className="text-2xl font-black text-yellow-300">10</div>
+                    <div className="text-xs text-indigo-200 font-semibold mt-0.5">Soalan Pedagogi</div>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
+                    <div className="text-2xl font-black text-emerald-400">100</div>
+                    <div className="text-xs text-indigo-200 font-semibold mt-0.5">Markah Penuh</div>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
+                    <div className="text-2xl font-black text-blue-300">Sheets</div>
+                    <div className="text-xs text-indigo-200 font-semibold mt-0.5">Simpan Automatik</div>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
+                    <div className="text-2xl font-black text-purple-300">CSV</div>
+                    <div className="text-xs text-indigo-200 font-semibold mt-0.5">Rekod & Cetak</div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
+            )}
 
-        {/* ==================================================================
-            3. MOD JAWAB KUIZ
-        ================================================================== */}
-        {view === 'solo' && (
-          <>
-            {soloStage === 'setup' && (
-              <div className="max-w-xl mx-auto w-full px-4 py-8">
+            {/* 2. TETAPAN GOOGLE SHEETS */}
+            {view === 'sheets_setup' && (
+              <div className="max-w-3xl mx-auto w-full px-4 py-8">
                 <div className="bg-indigo-950/90 border-2 border-emerald-400/50 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
                   <div className="flex items-center justify-between">
                     <button
@@ -908,526 +759,586 @@ export default function App() {
                       }}
                       className="text-indigo-300 hover:text-white flex items-center gap-1.5 text-sm font-bold"
                     >
-                      <ArrowLeft className="w-4 h-4" /> Kembali
+                      ← Kembali
                     </button>
                     <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-300 bg-emerald-400/10 px-3 py-1 rounded-full">
-                      Kuiz Pedagogi Prasekolah
+                      📊 Integrasi Google Sheets
                     </span>
                   </div>
 
-                  <div className="text-center space-y-1">
-                    <h1 className="text-2xl sm:text-3xl font-black text-white">Persediaan Kuiz</h1>
+                  <div className="space-y-1">
+                    <h1 className="text-2xl sm:text-3xl font-black text-white">
+                      ⚙️ Sambung Google Sheets
+                    </h1>
                     <p className="text-indigo-200 text-sm">
-                      Masukkan nama anda dan pilih avatar sebelum memulakan 10 soalan.
+                      Simpan semua keputusan guru secara automatik terus ke fail Google Sheets anda.
                     </p>
                   </div>
 
-                  <form onSubmit={handleStartSoloQuiz} className="space-y-5">
+                  <form onSubmit={handleSaveSheetsUrl} className="space-y-4">
                     <div>
                       <label className="block text-xs font-extrabold uppercase tracking-wider text-yellow-300 mb-2">
-                        1. Nama Anda (Guru)
+                        URL Web App Google Apps Script
                       </label>
                       <input
-                        type="text"
-                        maxLength={28}
-                        placeholder="Masukkan nama anda..."
-                        value={soloName}
-                        onChange={(e) => setSoloName(e.target.value)}
-                        className="w-full bg-indigo-900/80 border-2 border-indigo-600 focus:border-yellow-400 rounded-2xl px-4 py-3.5 text-lg font-bold text-white placeholder:text-indigo-400 outline-none transition"
+                        type="url"
+                        placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                        value={urlInput}
+                        onChange={(e) => setUrlInput(e.target.value)}
+                        className="w-full bg-indigo-900/80 border-2 border-indigo-600 focus:border-emerald-400 rounded-2xl px-4 py-3.5 text-sm sm:text-base font-mono text-white placeholder:text-indigo-400 outline-none transition"
                       />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-extrabold uppercase tracking-wider text-yellow-300 mb-2">
-                        2. Pilih Avatar Anda
-                      </label>
-                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
-                        {AVATARS.map((av) => {
-                          const active = soloAvatar === av.emoji;
-                          return (
-                            <button
-                              type="button"
-                              key={av.id}
-                              onClick={() => {
-                                sound.playClick();
-                                setSoloAvatar(av.emoji);
-                              }}
-                              title={av.label}
-                              className={`p-2.5 rounded-2xl text-3xl flex items-center justify-center border-2 transition transform active:scale-90 ${
-                                active
-                                  ? 'bg-yellow-400/25 border-yellow-400 scale-105 shadow-lg'
-                                  : 'bg-indigo-900/60 border-indigo-700/60 hover:border-indigo-500'
-                              }`}
-                            >
-                              {av.emoji}
-                            </button>
-                          );
-                        })}
-                      </div>
                     </div>
 
                     <button
                       type="submit"
-                      className="w-full py-4 rounded-2xl font-black text-lg sm:text-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white shadow-xl transition transform active:scale-98 flex items-center justify-center gap-2"
+                      className="w-full py-3.5 rounded-2xl font-black text-base bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white shadow-xl transition"
                     >
-                      <Play className="w-6 h-6 fill-current" /> Mula Menjawab Sekarang
+                      Simpan URL Google Sheets
                     </button>
                   </form>
-                </div>
-              </div>
-            )}
 
-            {soloStage === 'countdown' && (
-              <div className="max-w-3xl mx-auto w-full px-4 py-16 text-center space-y-6">
-                <div className="text-xl sm:text-2xl font-black text-yellow-300 uppercase tracking-widest">
-                  Bersedia! Kuiz Bermula Dalam...
-                </div>
-                <div className="w-36 h-36 sm:w-44 sm:h-44 mx-auto rounded-full bg-yellow-400 text-indigo-950 flex items-center justify-center shadow-2xl border-8 border-white">
-                  <span className="text-7xl sm:text-8xl font-black">
-                    {soloCountdownRemaining > 0 ? soloCountdownRemaining : 'GO!'}
-                  </span>
-                </div>
-                <p className="text-indigo-200 font-semibold">
-                  Jawab kesemua 10 soalan dengan tepat dan pantas!
-                </p>
-              </div>
-            )}
+                  <div className="bg-indigo-900/60 border border-indigo-700/70 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-black text-yellow-300 uppercase tracking-wider">
+                        Langkah Sediakan Google Sheets:
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={copyAppsScriptCode}
+                        className="px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-indigo-950 text-xs font-black transition"
+                      >
+                        📋 Salin Kod Script
+                      </button>
+                    </div>
 
-            {soloStage === 'playing' && soloCurrentQuestion && (
-              <div className="max-w-3xl mx-auto w-full px-4 py-6 flex-1 flex flex-col justify-center space-y-6">
-                {/* Bar Atas: Progress Bar & Timer */}
-                <div className="bg-indigo-950/90 border border-indigo-700/70 rounded-2xl p-4 shadow-lg space-y-3">
-                  <div className="flex items-center justify-between text-sm font-extrabold">
-                    <span className="text-yellow-300">
-                      Soalan {soloAnsweredCount + 1} daripada {FIXED_QUESTIONS.length}
-                    </span>
-                    <span className="flex items-center gap-1.5 font-mono text-blue-300 bg-indigo-900 px-3 py-1 rounded-full">
-                      <Clock className="w-4 h-4 text-yellow-400" />
-                      {formatDuration(soloElapsedSec)}
-                    </span>
+                    <ol className="text-xs sm:text-sm text-indigo-200 space-y-1.5 list-decimal list-inside">
+                      <li>Buka <strong>Google Sheets</strong> baharu &gt; klik <strong>Extensions &gt; Apps Script</strong>.</li>
+                      <li>Tampal kod di bawah &gt; klik <strong>Deploy &gt; New deployment</strong>.</li>
+                      <li>Pilih <strong>Web app</strong>, tetapkan <em>Who has access</em> kepada <strong>Anyone</strong>, dan klik <strong>Deploy</strong>.</li>
+                      <li>Salin <strong>Web app URL</strong> dan tampal di ruangan di atas.</li>
+                    </ol>
+
+                    <pre className="bg-slate-950/90 text-emerald-300 p-3.5 rounded-xl text-xs font-mono overflow-x-auto border border-white/10">
+                      {APPS_SCRIPT_TEMPLATE}
+                    </pre>
                   </div>
-                  <div className="w-full h-3 bg-indigo-900 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-yellow-400 to-emerald-400 transition-all duration-300"
-                      style={{
-                        width: `${((soloAnsweredCount + 1) / FIXED_QUESTIONS.length) * 100}%`
+                </div>
+              </div>
+            )}
+
+            {/* 3. MOD JAWAB KUIZ */}
+            {view === 'solo' && (
+              <>
+                {soloStage === 'setup' && (
+                  <div className="max-w-xl mx-auto w-full px-4 py-8">
+                    <div className="bg-indigo-950/90 border-2 border-emerald-400/50 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+                      <div className="flex items-center justify-between">
+                        <button
+                          onClick={() => {
+                            sound.playClick();
+                            setView('home');
+                          }}
+                          className="text-indigo-300 hover:text-white flex items-center gap-1.5 text-sm font-bold"
+                        >
+                          ← Kembali
+                        </button>
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-300 bg-emerald-400/10 px-3 py-1 rounded-full">
+                          Kuiz Pedagogi Prasekolah
+                        </span>
+                      </div>
+
+                      <div className="text-center space-y-1">
+                        <h1 className="text-2xl sm:text-3xl font-black text-white">Persediaan Kuiz</h1>
+                        <p className="text-indigo-200 text-sm">
+                          Masukkan nama anda dan pilih avatar sebelum memulakan 10 soalan.
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleStartSoloQuiz} className="space-y-5">
+                        <div>
+                          <label className="block text-xs font-extrabold uppercase tracking-wider text-yellow-300 mb-2">
+                            1. Nama Anda (Guru)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={28}
+                            placeholder="Masukkan nama anda..."
+                            value={soloName}
+                            onChange={(e) => setSoloName(e.target.value)}
+                            className="w-full bg-indigo-900/80 border-2 border-indigo-600 focus:border-yellow-400 rounded-2xl px-4 py-3.5 text-lg font-bold text-white placeholder:text-indigo-400 outline-none transition"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-extrabold uppercase tracking-wider text-yellow-300 mb-2">
+                            2. Pilih Avatar Anda
+                          </label>
+                          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+                            {AVATARS.map((av) => {
+                              const active = soloAvatar === av.emoji;
+                              return (
+                                <button
+                                  type="button"
+                                  key={av.id}
+                                  onClick={() => {
+                                    sound.playClick();
+                                    setSoloAvatar(av.emoji);
+                                  }}
+                                  title={av.label}
+                                  className={`p-2.5 rounded-2xl text-3xl flex items-center justify-center border-2 transition transform active:scale-90 ${
+                                    active
+                                      ? 'bg-yellow-400/25 border-yellow-400 scale-105 shadow-lg'
+                                      : 'bg-indigo-900/60 border-indigo-700/60 hover:border-indigo-500'
+                                  }`}
+                                >
+                                  {av.emoji}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full py-4 rounded-2xl font-black text-lg sm:text-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white shadow-xl transition flex items-center justify-center gap-2"
+                        >
+                          ▶ Mula Menjawab Sekarang
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                )}
+
+                {soloStage === 'countdown' && (
+                  <div className="max-w-3xl mx-auto w-full px-4 py-16 text-center space-y-6">
+                    <div className="text-xl sm:text-2xl font-black text-yellow-300 uppercase tracking-widest">
+                      Bersedia! Kuiz Bermula Dalam...
+                    </div>
+                    <div className="w-36 h-36 sm:w-44 sm:h-44 mx-auto rounded-full bg-yellow-400 text-indigo-950 flex items-center justify-center shadow-2xl border-8 border-white">
+                      <span className="text-7xl sm:text-8xl font-black">
+                        {soloCountdownRemaining > 0 ? soloCountdownRemaining : 'GO!'}
+                      </span>
+                    </div>
+                    <p className="text-indigo-200 font-semibold">
+                      Jawab kesemua 10 soalan dengan tepat dan pantas!
+                    </p>
+                  </div>
+                )}
+
+                {soloStage === 'playing' && soloCurrentQuestion && (
+                  <div className="max-w-3xl mx-auto w-full px-4 py-6 flex-1 flex flex-col justify-center space-y-6">
+                    <div className="bg-indigo-950/90 border border-indigo-700/70 rounded-2xl p-4 shadow-lg space-y-3">
+                      <div className="flex items-center justify-between text-sm font-extrabold">
+                        <span className="text-yellow-300">
+                          Soalan {soloAnsweredCount + 1} daripada {FIXED_QUESTIONS.length}
+                        </span>
+                        <span className="flex items-center gap-1.5 font-mono text-blue-300 bg-indigo-900 px-3 py-1 rounded-full">
+                          ⏱️ {formatDuration(soloElapsedSec)}
+                        </span>
+                      </div>
+                      <div className="w-full h-3 bg-indigo-900 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-yellow-400 to-emerald-400 transition-all duration-300"
+                          style={{
+                            width: `${((soloAnsweredCount + 1) / FIXED_QUESTIONS.length) * 100}%`
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bg-white text-indigo-950 rounded-3xl p-7 sm:p-12 shadow-2xl border-4 border-yellow-400 min-h-[220px] sm:min-h-[260px] flex flex-col items-center justify-center text-center">
+                      <span className="inline-block bg-indigo-100 text-indigo-800 font-black text-xs uppercase tracking-widest px-3.5 py-1 rounded-full mb-4">
+                        Soalan {soloCurrentQuestion.id}
+                      </span>
+                      <h2 className="text-2xl sm:text-4xl font-black leading-snug text-indigo-950">
+                        {soloCurrentQuestion.text}
+                      </h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                      <button
+                        onClick={() => handleSoloAnswerSubmit(true)}
+                        className="group py-6 sm:py-8 px-6 rounded-3xl bg-gradient-to-b from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 border-b-8 border-green-800 active:border-b-0 active:translate-y-1 text-white shadow-2xl flex items-center justify-center gap-3 transition-all"
+                      >
+                        <span className="text-3xl sm:text-4xl font-black tracking-wide">✓ BETUL</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleSoloAnswerSubmit(false)}
+                        className="group py-6 sm:py-8 px-6 rounded-3xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 border-b-8 border-red-800 active:border-b-0 active:translate-y-1 text-white shadow-2xl flex items-center justify-center gap-3 transition-all"
+                      >
+                        <span className="text-3xl sm:text-4xl font-black tracking-wide">✗ SALAH</span>
+                      </button>
+                    </div>
+
+                    <p className="text-center text-xs text-indigo-300 font-semibold">
+                      Jawapan yang dipilih akan terus direkodkan dan beralih ke soalan seterusnya secara automatik.
+                    </p>
+                  </div>
+                )}
+
+                {soloStage === 'finished' && (() => {
+                  let correctCount = 0;
+                  let wrongCount = 0;
+                  Object.values(soloAnswers).forEach((rec) => {
+                    if (rec.isCorrect) correctCount++;
+                    else wrongCount++;
+                  });
+                  const score = correctCount * 10;
+
+                  return (
+                    <div className="w-full max-w-5xl mx-auto px-4 py-8 space-y-8 relative z-10 print:text-black print:bg-white">
+                      {score >= 70 && <ConfettiCanvas />}
+
+                      <div className="bg-indigo-950/90 border-2 border-yellow-400/60 rounded-3xl p-6 sm:p-10 text-center space-y-6 shadow-2xl">
+                        <div className="text-6xl sm:text-7xl animate-bounce">{soloAvatar}</div>
+                        <div className="space-y-1">
+                          <span className="inline-block px-4 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-xs font-extrabold uppercase tracking-wider">
+                            Keputusan Kuiz Pedagogi
+                          </span>
+                          <h1 className="text-3xl sm:text-5xl font-black text-white">
+                            Tahniah, {soloName}!
+                          </h1>
+                        </div>
+
+                        <div className="flex justify-center print:hidden">
+                          {syncStatus === 'syncing' && (
+                            <span className="px-4 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-xs font-bold">
+                              Menghantar rekod ke Google Sheets...
+                            </span>
+                          )}
+                          {syncStatus === 'synced' && (
+                            <span className="px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+                              📊 Disimpan ke Google Sheets & Rekod Tempatan
+                            </span>
+                          )}
+                          {syncStatus === 'local_only' && (
+                            <span className="px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                              💾 Rekod Disimpan (Sedia untuk Eksport ke CSV)
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto">
+                          <div className="bg-indigo-900/80 border border-yellow-400/40 rounded-2xl p-4">
+                            <div className="text-xs text-indigo-300 font-bold uppercase">Markah Penuh</div>
+                            <div className="text-3xl font-black text-yellow-300 mt-1">
+                              {score} <span className="text-sm text-indigo-300">/ 100</span>
+                            </div>
+                          </div>
+                          <div className="bg-indigo-900/80 border border-emerald-400/40 rounded-2xl p-4">
+                            <div className="text-xs text-indigo-300 font-bold uppercase">Jawapan Betul</div>
+                            <div className="text-3xl font-black text-emerald-400 mt-1">{correctCount}</div>
+                          </div>
+                          <div className="bg-indigo-900/80 border border-rose-400/40 rounded-2xl p-4">
+                            <div className="text-xs text-indigo-300 font-bold uppercase">Jawapan Salah</div>
+                            <div className="text-3xl font-black text-rose-400 mt-1">{wrongCount}</div>
+                          </div>
+                          <div className="bg-indigo-900/80 border border-blue-400/40 rounded-2xl p-4">
+                            <div className="text-xs text-indigo-300 font-bold uppercase">Masa Diambil</div>
+                            <div className="text-3xl font-black text-blue-300 mt-1">
+                              {formatDuration(soloTotalTimeSec)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-center gap-3 pt-2 print:hidden">
+                          <button
+                            onClick={() => {
+                              sound.playClick();
+                              setSoloStage('setup');
+                              setSoloAnswers({});
+                            }}
+                            className="px-6 py-3.5 rounded-xl font-black bg-yellow-400 hover:bg-yellow-300 text-indigo-950 shadow-lg transition"
+                          >
+                            🔄 Jawab Semula
+                          </button>
+
+                          <button
+                            onClick={handlePrint}
+                            className="px-5 py-3.5 rounded-xl font-bold bg-indigo-700 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-lg transition"
+                          >
+                            🖨️ Cetak Keputusan
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              sound.playClick();
+                              setView('home');
+                            }}
+                            className="px-5 py-3.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition"
+                          >
+                            ← Halaman Utama
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Semakan Penuh 10 Soalan */}
+                      <div className="bg-indigo-950/90 border border-indigo-700/70 rounded-3xl p-5 sm:p-8 shadow-2xl space-y-4">
+                        <h2 className="text-xl sm:text-2xl font-black text-yellow-300 border-b border-indigo-800 pb-3">
+                          🛡️ Semakan 10 Soalan & Jawapan Sebenar
+                        </h2>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {FIXED_QUESTIONS.map((q) => {
+                            const ans = soloAnswers[String(q.id)];
+                            return (
+                              <div
+                                key={q.id}
+                                className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 ${
+                                  ans && ans.isCorrect
+                                    ? 'bg-emerald-950/30 border-emerald-500/40'
+                                    : 'bg-rose-950/30 border-rose-500/40'
+                                }`}
+                              >
+                                <div>
+                                  <span className="text-xs font-extrabold text-yellow-300 uppercase">Soalan {q.id}</span>
+                                  <p className="text-white font-bold text-base mt-1">{q.text}</p>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs sm:text-sm">
+                                  <span className="font-extrabold text-emerald-300">
+                                    ✓ Jawapan Sebenar: {q.answer ? 'BETUL' : 'SALAH'}
+                                  </span>
+                                  {ans && (
+                                    <span
+                                      className={`font-bold px-2.5 py-0.5 rounded-full ${
+                                        ans.isCorrect
+                                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                      }`}
+                                    >
+                                      Anda: {ans.selected ? 'BETUL' : 'SALAH'} ({ans.isCorrect ? '+10m' : '0m'})
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
+            )}
+
+            {/* 4. REKOD & SEJARAH */}
+            {view === 'history' && (
+              <div className="max-w-6xl mx-auto w-full px-4 py-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+                  <div>
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        if (selectedHistory) {
+                          setSelectedHistory(null);
+                        } else {
+                          setView('home');
+                        }
                       }}
+                      className="text-indigo-300 hover:text-white text-sm font-bold mb-1"
+                    >
+                      ← {selectedHistory ? 'Kembali ke Senarai Sesi' : 'Kembali ke Halaman Utama'}
+                    </button>
+                    <h1 className="text-2xl sm:text-4xl font-black text-white">
+                      📜 Rekod & Sejarah Kuiz
+                    </h1>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {!selectedHistory && historyList.length > 0 && (
+                      <button
+                        onClick={exportAllHistoryToCSV}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition"
+                      >
+                        ⬇️ Eksport Semua CSV
+                      </button>
+                    )}
+
+                    <input
+                      type="text"
+                      placeholder="🔍 Cari nama peserta..."
+                      value={searchParticipantQuery}
+                      onChange={(e) => setSearchParticipantQuery(e.target.value)}
+                      className="w-full sm:w-64 bg-indigo-950/90 border border-indigo-700 focus:border-yellow-400 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-indigo-400 outline-none"
                     />
                   </div>
                 </div>
 
-                {/* Kad Soalan Besar & Jelas */}
-                <div className="bg-white text-indigo-950 rounded-3xl p-7 sm:p-12 shadow-2xl border-4 border-yellow-400 min-h-[220px] sm:min-h-[260px] flex flex-col items-center justify-center text-center">
-                  <span className="inline-block bg-indigo-100 text-indigo-800 font-black text-xs uppercase tracking-widest px-3.5 py-1 rounded-full mb-4">
-                    Soalan {soloCurrentQuestion.id}
-                  </span>
-                  <h2 className="text-2xl sm:text-4xl font-black leading-snug text-indigo-950">
-                    {soloCurrentQuestion.text}
-                  </h2>
-                </div>
-
-                {/* Butang BETUL & SALAH */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                  <button
-                    onClick={() => handleSoloAnswerSubmit(true)}
-                    className="group py-6 sm:py-8 px-6 rounded-3xl bg-gradient-to-b from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 border-b-8 border-green-800 active:border-b-0 active:translate-y-1 text-white shadow-2xl flex items-center justify-center gap-3 transition-all"
-                  >
-                    <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center">
-                      <Check className="w-8 h-8 stroke-[3.5]" />
-                    </div>
-                    <span className="text-3xl sm:text-4xl font-black tracking-wide">BETUL</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleSoloAnswerSubmit(false)}
-                    className="group py-6 sm:py-8 px-6 rounded-3xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 border-b-8 border-red-800 active:border-b-0 active:translate-y-1 text-white shadow-2xl flex items-center justify-center gap-3 transition-all"
-                  >
-                    <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center">
-                      <X className="w-8 h-8 stroke-[3.5]" />
-                    </div>
-                    <span className="text-3xl sm:text-4xl font-black tracking-wide">SALAH</span>
-                  </button>
-                </div>
-
-                <p className="text-center text-xs text-indigo-300 font-semibold">
-                  Jawapan yang dipilih akan terus direkodkan dan beralih ke soalan seterusnya secara automatik.
-                </p>
-              </div>
-            )}
-
-            {soloStage === 'finished' && (() => {
-              let correctCount = 0;
-              let wrongCount = 0;
-              Object.values(soloAnswers).forEach((rec) => {
-                if (rec.isCorrect) correctCount++;
-                else wrongCount++;
-              });
-              const score = correctCount * 10;
-
-              return (
-                <div className="w-full max-w-5xl mx-auto px-4 py-8 space-y-8 relative z-10 print:text-black print:bg-white">
-                  {score >= 70 && <ConfettiCanvas />}
-
-                  {/* Kad Keputusan Utama */}
-                  <div className="bg-indigo-950/90 border-2 border-yellow-400/60 rounded-3xl p-6 sm:p-10 text-center space-y-6 shadow-2xl">
-                    <div className="text-6xl sm:text-7xl animate-bounce">{soloAvatar}</div>
-                    <div className="space-y-1">
-                      <span className="inline-block px-4 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-xs font-extrabold uppercase tracking-wider">
-                        Keputusan Kuiz Pedagogi
-                      </span>
-                      <h1 className="text-3xl sm:text-5xl font-black text-white">
-                        Tahniah, {soloName}!
-                      </h1>
-                    </div>
-
-                    {/* Status Simpanan Google Sheets */}
-                    <div className="flex justify-center print:hidden">
-                      {syncStatus === 'syncing' && (
-                        <span className="px-4 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-xs font-bold">
-                          Menghantar rekod ke Google Sheets...
-                        </span>
-                      )}
-                      {syncStatus === 'synced' && (
-                        <span className="px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5">
-                          <FileSpreadsheet className="w-4 h-4" /> Disimpan ke Google Sheets & Rekod Tempatan
-                        </span>
-                      )}
-                      {syncStatus === 'local_only' && (
-                        <span className="px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center gap-1.5">
-                          <FileSpreadsheet className="w-4 h-4" /> Rekod Disimpan (Sedia untuk Eksport ke Google Sheets / CSV)
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto">
-                      <div className="bg-indigo-900/80 border border-yellow-400/40 rounded-2xl p-4">
-                        <div className="text-xs text-indigo-300 font-bold uppercase">Markah Penuh</div>
-                        <div className="text-3xl font-black text-yellow-300 mt-1">
-                          {score} <span className="text-sm text-indigo-300">/ 100</span>
-                        </div>
+                {!selectedHistory ? (
+                  <div className="space-y-4">
+                    {historyList.length === 0 ? (
+                      <div className="bg-indigo-950/70 border border-indigo-800 rounded-3xl p-12 text-center space-y-3">
+                        <h2 className="text-xl font-bold text-white">Belum Ada Rekod Disimpan</h2>
+                        <p className="text-indigo-300 text-sm max-w-md mx-auto">
+                          Rekod kuiz akan disimpan secara automatik setelah anda selesai menjawab kesemua 10 soalan.
+                        </p>
                       </div>
-                      <div className="bg-indigo-900/80 border border-emerald-400/40 rounded-2xl p-4">
-                        <div className="text-xs text-indigo-300 font-bold uppercase">Jawapan Betul</div>
-                        <div className="text-3xl font-black text-emerald-400 mt-1">{correctCount}</div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {historyList
+                          .filter((rec) => {
+                            if (!searchParticipantQuery.trim()) return true;
+                            const q = searchParticipantQuery.toLowerCase();
+                            return rec.participants.some((p) => p.name.toLowerCase().includes(q));
+                          })
+                          .map((rec) => {
+                            const champ = rec.participants[0];
+                            return (
+                              <div
+                                key={rec.id}
+                                className="bg-indigo-950/85 border border-indigo-700/70 hover:border-yellow-400/60 rounded-3xl p-5 shadow-xl flex flex-col justify-between gap-4 transition"
+                              >
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="inline-block bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 font-mono font-black text-xs px-2.5 py-0.5 rounded-full">
+                                      KUIZ PEDAGOGI
+                                    </span>
+                                    {rec.syncedToSheets && (
+                                      <span className="inline-block bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[11px] px-2 py-0.5 rounded-full">
+                                        📊 Google Sheets
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-sm text-indigo-300 mt-1.5 font-semibold">{rec.dateStr}</div>
+                                </div>
+
+                                {champ && (
+                                  <div className="bg-indigo-900/60 rounded-2xl p-3 flex items-center justify-between">
+                                    <span className="text-sm font-bold text-white truncate">
+                                      🏆 {champ.avatar} {champ.name}
+                                    </span>
+                                    <span className="text-xs font-black text-yellow-300 shrink-0">
+                                      {champ.score}/100 ({formatDuration(champ.totalTimeSec)})
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div className="flex items-center gap-2 pt-1">
+                                  <button
+                                    onClick={() => {
+                                      sound.playClick();
+                                      setSelectedHistory(rec);
+                                    }}
+                                    className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm transition"
+                                  >
+                                    Lihat Butiran Penuh
+                                  </button>
+                                  <button
+                                    onClick={() => exportHistoryToCSV(rec)}
+                                    className="py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition"
+                                  >
+                                    ⬇️ CSV
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
                       </div>
-                      <div className="bg-indigo-900/80 border border-rose-400/40 rounded-2xl p-4">
-                        <div className="text-xs text-indigo-300 font-bold uppercase">Jawapan Salah</div>
-                        <div className="text-3xl font-black text-rose-400 mt-1">{wrongCount}</div>
-                      </div>
-                      <div className="bg-indigo-900/80 border border-blue-400/40 rounded-2xl p-4">
-                        <div className="text-xs text-indigo-300 font-bold uppercase">Masa Diambil</div>
-                        <div className="text-3xl font-black text-blue-300 mt-1">
-                          {formatDuration(soloTotalTimeSec)}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2 print:hidden">
-                      <button
-                        onClick={() => {
-                          sound.playClick();
-                          setSoloStage('setup');
-                          setSoloAnswers({});
-                        }}
-                        className="px-6 py-3.5 rounded-xl font-black bg-yellow-400 hover:bg-yellow-300 text-indigo-950 shadow-lg flex items-center gap-2 transition active:scale-95"
-                      >
-                        <RotateCcw className="w-5 h-5" /> Jawab Semula
-                      </button>
-
-                      <button
-                        onClick={handlePrint}
-                        className="px-5 py-3.5 rounded-xl font-bold bg-indigo-700 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-lg flex items-center gap-2 transition active:scale-95"
-                      >
-                        <Printer className="w-5 h-5" /> Cetak Keputusan
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          sound.playClick();
-                          setView('home');
-                        }}
-                        className="px-5 py-3.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 flex items-center gap-2 transition active:scale-95"
-                      >
-                        <ArrowLeft className="w-5 h-5" /> Halaman Utama
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Semakan Penuh 10 Soalan & Jawapan */}
-                  <div className="bg-indigo-950/90 border border-indigo-700/70 rounded-3xl p-5 sm:p-8 shadow-2xl space-y-4">
-                    <h2 className="text-xl sm:text-2xl font-black text-yellow-300 flex items-center gap-2 border-b border-indigo-800 pb-3">
-                      <ShieldCheck className="w-6 h-6" /> Semakan 10 Soalan & Jawapan Sebenar
-                    </h2>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {FIXED_QUESTIONS.map((q) => {
-                        const ans = soloAnswers[String(q.id)];
-                        return (
-                          <div
-                            key={q.id}
-                            className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 ${
-                              ans?.isCorrect
-                                ? 'bg-emerald-950/30 border-emerald-500/40'
-                                : 'bg-rose-950/30 border-rose-500/40'
-                            }`}
-                          >
-                            <div>
-                              <span className="text-xs font-extrabold text-yellow-300 uppercase">Soalan {q.id}</span>
-                              <p className="text-white font-bold text-base mt-1">{q.text}</p>
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs sm:text-sm">
-                              <span className="font-extrabold text-emerald-300 flex items-center gap-1">
-                                <CheckCircle2 className="w-4 h-4" /> Jawapan Sebenar: {q.answer ? 'BETUL' : 'SALAH'}
-                              </span>
-                              {ans && (
-                                <span
-                                  className={`font-bold px-2.5 py-0.5 rounded-full ${
-                                    ans.isCorrect
-                                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                      : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                  }`}
-                                >
-                                  Anda: {ans.selected ? 'BETUL' : 'SALAH'} ({ans.isCorrect ? '+10m' : '0m'})
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </>
-        )}
-
-        {/* ==================================================================
-            4. REKOD & SEJARAH SESI
-        ================================================================== */}
-        {view === 'history' && (
-          <div className="max-w-6xl mx-auto w-full px-4 py-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
-              <div>
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    if (selectedHistory) {
-                      setSelectedHistory(null);
-                    } else {
-                      setView('home');
-                    }
-                  }}
-                  className="text-indigo-300 hover:text-white flex items-center gap-1.5 text-sm font-bold mb-1"
-                >
-                  <ArrowLeft className="w-4 h-4" />{' '}
-                  {selectedHistory ? 'Kembali ke Senarai Sesi' : 'Kembali ke Halaman Utama'}
-                </button>
-                <h1 className="text-2xl sm:text-4xl font-black text-white flex items-center gap-2.5">
-                  <History className="w-8 h-8 text-yellow-400" /> Rekod & Sejarah Kuiz
-                </h1>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {!selectedHistory && historyList.length > 0 && (
-                  <button
-                    onClick={exportAllHistoryToCSV}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2 transition"
-                  >
-                    <Download className="w-4 h-4" /> Eksport Semua (Google Sheets CSV)
-                  </button>
-                )}
-
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Cari nama peserta..."
-                    value={searchParticipantQuery}
-                    onChange={(e) => setSearchParticipantQuery(e.target.value)}
-                    className="w-full bg-indigo-950/90 border border-indigo-700 focus:border-yellow-400 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-indigo-400 outline-none"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {!selectedHistory ? (
-              <div className="space-y-4">
-                {historyList.length === 0 ? (
-                  <div className="bg-indigo-950/70 border border-indigo-800 rounded-3xl p-12 text-center space-y-3">
-                    <History className="w-12 h-12 text-indigo-500 mx-auto" />
-                    <h2 className="text-xl font-bold text-white">Belum Ada Rekod Disimpan</h2>
-                    <p className="text-indigo-300 text-sm max-w-md mx-auto">
-                      Rekod kuiz akan disimpan secara automatik setelah anda selesai menjawab kesemua 10 soalan.
-                    </p>
+                    )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {historyList
-                      .filter((rec) => {
-                        if (!searchParticipantQuery.trim()) return true;
-                        const q = searchParticipantQuery.toLowerCase();
-                        return rec.participants.some((p) => p.name.toLowerCase().includes(q));
-                      })
-                      .map((rec) => {
-                        const champ = rec.participants[0];
-                        return (
-                          <div
-                            key={rec.id}
-                            className="bg-indigo-950/85 border border-indigo-700/70 hover:border-yellow-400/60 rounded-3xl p-5 shadow-xl flex flex-col justify-between gap-4 transition"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="inline-block bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 font-mono font-black text-xs px-2.5 py-0.5 rounded-full">
-                                    KUIZ PEDAGOGI
-                                  </span>
-                                  {rec.syncedToSheets && (
-                                    <span className="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[11px] px-2 py-0.5 rounded-full">
-                                      <FileSpreadsheet className="w-3 h-3" /> Google Sheets
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-sm text-indigo-300 mt-1.5 font-semibold">{rec.dateStr}</div>
-                              </div>
-                            </div>
+                  <div className="bg-indigo-950/90 border border-indigo-700 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl print:bg-white print:text-black">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-800 pb-4">
+                      <div>
+                        <div className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
+                          Laporan Rasmi Kuiz
+                        </div>
+                        <h2 className="text-2xl font-black text-white mt-0.5">
+                          Kuiz Pedagogi • {selectedHistory.dateStr}
+                        </h2>
+                      </div>
+                      <div className="flex items-center gap-2 print:hidden">
+                        <button
+                          onClick={() => exportHistoryToCSV(selectedHistory)}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm"
+                        >
+                          ⬇️ Eksport CSV
+                        </button>
+                        <button
+                          onClick={handlePrint}
+                          className="px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white font-bold text-sm"
+                        >
+                          🖨️ Cetak
+                        </button>
+                      </div>
+                    </div>
 
-                            {champ && (
-                              <div className="bg-indigo-900/60 rounded-2xl p-3 flex items-center justify-between">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <Award className="w-5 h-5 text-yellow-400 shrink-0" />
-                                  <span className="text-sm font-bold text-white truncate">
-                                    {champ.avatar} {champ.name}
-                                  </span>
-                                </div>
-                                <span className="text-xs font-black text-yellow-300 shrink-0">
-                                  {champ.score}/100 ({formatDuration(champ.totalTimeSec)})
-                                </span>
-                              </div>
-                            )}
-
-                            <div className="flex items-center gap-2 pt-1">
-                              <button
-                                onClick={() => {
-                                  sound.playClick();
-                                  setSelectedHistory(rec);
-                                }}
-                                className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm transition"
-                              >
-                                Lihat Butiran Penuh
-                              </button>
-                              <button
-                                onClick={() => exportHistoryToCSV(rec)}
-                                className="py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-1.5 transition"
-                                title="Eksport CSV"
-                              >
-                                <Download className="w-4 h-4" /> CSV
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-indigo-800 text-indigo-300 text-xs uppercase">
+                            <th className="py-3 px-2">#</th>
+                            <th className="py-3 px-2">Nama Peserta</th>
+                            <th className="py-3 px-2 text-center">Markah (/100)</th>
+                            <th className="py-3 px-2 text-center">Betul / Salah</th>
+                            <th className="py-3 px-2 text-center">Masa</th>
+                            <th className="py-3 px-2">Rekod Jawapan (S1–S10)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-indigo-800/50">
+                          {selectedHistory.participants
+                            .filter((p) =>
+                              searchParticipantQuery.trim()
+                                ? p.name.toLowerCase().includes(searchParticipantQuery.toLowerCase())
+                                : true
+                            )
+                            .map((p) => (
+                              <tr key={`${p.rank}-${p.name}`} className="hover:bg-indigo-900/40">
+                                <td className="py-3 px-2 font-black text-yellow-300">{p.rank}</td>
+                                <td className="py-3 px-2 font-bold text-white">
+                                  {p.avatar} {p.name}
+                                </td>
+                                <td className="py-3 px-2 text-center font-black text-yellow-300">{p.score}</td>
+                                <td className="py-3 px-2 text-center">
+                                  <span className="text-emerald-400 font-bold">{p.correctCount}B</span> /{' '}
+                                  <span className="text-rose-400 font-bold">{p.wrongCount}S</span>
+                                </td>
+                                <td className="py-3 px-2 text-center font-mono text-blue-300">
+                                  {formatDuration(p.totalTimeSec)}
+                                </td>
+                                <td className="py-3 px-2">
+                                  <div className="flex flex-wrap gap-1">
+                                    {FIXED_QUESTIONS.map((q) => {
+                                      const ans = p.answers ? p.answers[String(q.id)] : null;
+                                      return (
+                                        <span
+                                          key={q.id}
+                                          className={`w-6 h-6 rounded text-[10px] font-black flex items-center justify-center ${
+                                            !ans
+                                              ? 'bg-indigo-800 text-indigo-400'
+                                              : ans.isCorrect
+                                              ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
+                                              : 'bg-rose-500/30 text-rose-300 border border-rose-500/50'
+                                          }`}
+                                        >
+                                          {q.id}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </div>
-            ) : (
-              <div className="bg-indigo-950/90 border border-indigo-700 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl print:bg-white print:text-black">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-800 pb-4">
-                  <div>
-                    <div className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
-                      Laporan Rasmi Kuiz
-                    </div>
-                    <h2 className="text-2xl font-black text-white mt-0.5">
-                      Kuiz Pedagogi • {selectedHistory.dateStr}
-                    </h2>
-                  </div>
-                  <div className="flex items-center gap-2 print:hidden">
-                    <button
-                      onClick={() => exportHistoryToCSV(selectedHistory)}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2"
-                    >
-                      <Download className="w-4 h-4" /> Eksport CSV
-                    </button>
-                    <button
-                      onClick={handlePrint}
-                      className="px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white font-bold text-sm flex items-center gap-2"
-                    >
-                      <Printer className="w-4 h-4" /> Cetak
-                    </button>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-sm">
-                    <thead>
-                      <tr className="border-b border-indigo-800 text-indigo-300 text-xs uppercase">
-                        <th className="py-3 px-2">#</th>
-                        <th className="py-3 px-2">Nama Peserta</th>
-                        <th className="py-3 px-2 text-center">Markah (/100)</th>
-                        <th className="py-3 px-2 text-center">Betul / Salah</th>
-                        <th className="py-3 px-2 text-center">Masa</th>
-                        <th className="py-3 px-2">Rekod Jawapan (S1–S10)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-indigo-800/50">
-                      {selectedHistory.participants
-                        .filter((p) =>
-                          searchParticipantQuery.trim()
-                            ? p.name.toLowerCase().includes(searchParticipantQuery.toLowerCase())
-                            : true
-                        )
-                        .map((p) => (
-                          <tr key={`${p.rank}-${p.name}`} className="hover:bg-indigo-900/40">
-                            <td className="py-3 px-2 font-black text-yellow-300">{p.rank}</td>
-                            <td className="py-3 px-2 font-bold text-white">
-                              {p.avatar} {p.name}
-                            </td>
-                            <td className="py-3 px-2 text-center font-black text-yellow-300">{p.score}</td>
-                            <td className="py-3 px-2 text-center">
-                              <span className="text-emerald-400 font-bold">{p.correctCount}B</span> /{' '}
-                              <span className="text-rose-400 font-bold">{p.wrongCount}S</span>
-                            </td>
-                            <td className="py-3 px-2 text-center font-mono text-blue-300">
-                              {formatDuration(p.totalTimeSec)}
-                            </td>
-                            <td className="py-3 px-2">
-                              <div className="flex flex-wrap gap-1">
-                                {FIXED_QUESTIONS.map((q) => {
-                                  const ans = p.answers?.[String(q.id)];
-                                  return (
-                                    <span
-                                      key={q.id}
-                                      title={`S${q.id}: ${ans ? (ans.selected ? 'Betul' : 'Salah') : 'Tiada'}`}
-                                      className={`w-6 h-6 rounded text-[10px] font-black flex items-center justify-center ${
-                                        !ans
-                                          ? 'bg-indigo-800 text-indigo-400'
-                                          : ans.isCorrect
-                                          ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
-                                          : 'bg-rose-500/30 text-rose-300 border border-rose-500/50'
-                                      }`}
-                                    >
-                                      {q.id}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
             )}
-          </div>
-        )}
-      </main>
+          </main>
 
-      {/* Footer Ringkas */}
-      <footer className="py-4 text-center text-xs text-indigo-300/70 border-t border-white/5 print:hidden">
-        Kuiz Pedagogi: Betul atau Salah • Sistem Kuiz Interaktif Guru Prasekolah
-      </footer>
-    </div>
-  );
-}
+          <footer className="py-4 text-center text-xs text-indigo-300/70 border-t border-white/5 print:hidden">
+            Kuiz Pedagogi: Betul atau Salah • Sistem Kuiz Interaktif Guru Prasekolah
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
 ```
